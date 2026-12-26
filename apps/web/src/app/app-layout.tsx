@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { AppFrame, type FrameLink } from "@meldgrove/ui/app-frame";
 import { useThemePreference } from "@meldgrove/ui/theme";
-import { AppTile } from "@membership/client/app-tile";
 import { useFormatter } from "@membership/client/format";
 import { defineMessages, useT } from "@membership/client/i18n";
 import { authClient } from "@/lib/auth-client";
@@ -86,7 +85,7 @@ export function AppLayout() {
   return (
     <CrumbsProvider value={setCrumbs}>
       <AppFrame
-        app={{ name: appName, icon: AppTile() }}
+        app={{ name: appName, icon: null }}
         nav={[
           {
             items: NAVIGATION.filter((item) => me.organization || item.href === "/").map((item) => ({
