@@ -69,7 +69,7 @@ To start again with empty data: `docker compose -f compose.dev.yaml down -v`.
 ## Documentation
 
 - [Architecture](docs/architecture.md): how it works, who sees what, and why
-- [Brand](docs/brand.md): name, logo and color
+- [Brand](docs/brand.md): name and icon
 - [Configuration](docs/configuration.md): every environment variable
 - [Deployment](docs/deployment.md): a Linux server with Docker and Caddy,
   upgrades, backups

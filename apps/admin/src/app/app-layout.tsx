@@ -7,7 +7,6 @@ import type { MemberRow, OrganizationRow } from "@membership/shared/api/admin";
 import type { Page } from "@membership/shared/api/common";
 import { hasAdminRole } from "@membership/shared/roles";
 import { api } from "@membership/client/api";
-import { AppTile } from "@membership/client/app-tile";
 import { useErrorMessage } from "@membership/client/errors";
 import { useFormatter } from "@membership/client/format";
 import { useLocalized, useT } from "@membership/client/i18n";
@@ -97,7 +96,7 @@ export function AppLayout() {
 
   return (
     <AppFrame
-      app={{ name, icon: AppTile() }}
+      app={{ name, icon: null }}
       nav={nav}
       pathname={location.href}
       link={AppLink}
