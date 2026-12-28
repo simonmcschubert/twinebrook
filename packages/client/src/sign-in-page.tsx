@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
  * The frame of the pages before and around the app: what the app is for on the
  * left (on wide screens), the sign-in on the right. The layout of
  * `@meldgrove/ui/sign-in-page`, which always says that an app is part of
- * Meldgrove; Twinebrook is a brand of its own (docs/brand.md).
+ * Meldgrove; Twinebrook is a brand of its own.
  */
 export function SignInPage(props: {
   appName: string;

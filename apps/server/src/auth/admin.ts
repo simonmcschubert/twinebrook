@@ -13,7 +13,7 @@ import { AppError, forbidden } from "../http/errors";
 import type { Person } from "./member";
 
 /*
- * Signing in to the admin app (docs/architecture.md, "Signing in"):
+ * Signing in to the admin app:
  *
  *  1. The admin app keeps a random state in a cookie and sends the browser to
  *     the membership app, where the person signs in with a passkey.

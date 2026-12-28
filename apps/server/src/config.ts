@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * Settings from the environment. Read them only through `config()`; blank
- * values count as unset. Every variable is in docs/configuration.md.
+ * values count as unset. The server's variables are below.
  */
 const blankToUndefined = (value: unknown) =>
   typeof value === "string" && value.trim() === "" ? undefined : value;

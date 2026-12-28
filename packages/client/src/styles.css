@@ -4,7 +4,7 @@
 @source "./**/*.{ts,tsx}";
 
 /* The sidebar always draws a tile for an app icon, here an empty one. The icon
-   of Twinebrook is only the favicon (docs/brand.md). */
+   of Twinebrook is only the favicon. */
 [data-slot="sidebar-header"] span[aria-hidden]:empty {
   display: none;
 }
