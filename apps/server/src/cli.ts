@@ -7,7 +7,7 @@ const HELP = `Usage:
   cli demo                               fill an empty development database with invented data
 `;
 
-/** The operator command (docs/deployment.md). */
+/** The operator command. */
 async function main([command, ...args]: string[]) {
   switch (command) {
     case "create-superadmin": {

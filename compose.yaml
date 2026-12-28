@@ -1,7 +1,7 @@
 # Production on a Linux server with Docker Compose: PostgreSQL, a one-off
 # migration, the two web apps (`web`) and the worker (`worker`, sends emails
 # and runs the scheduled jobs). The image is built from this checkout. Settings
-# live in .env next to this file (docs/deployment.md):
+# live in .env next to this file:
 #
 #   docker compose up -d --build
 #
@@ -11,7 +11,7 @@
 x-app: &app
   image: membership-app
   build: .
-  # Every variable in .env reaches the containers (docs/configuration.md); the
+  # Every variable in .env reaches the containers; the
   # required ones are checked here, so a missing value stops the start.
   env_file:
     - path: .env

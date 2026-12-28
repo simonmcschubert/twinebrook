@@ -20,7 +20,7 @@ import type { Person } from "./member";
 
 /*
  * Every change to the passkeys or backup codes needs a proof that it is the
- * person, given inside the app (docs/architecture.md, "Changing passkeys").
+ * person, given inside the app.
  * The proof belongs to one session and allows one change.
  */
 const CONFIRMED_MINUTES = 5;

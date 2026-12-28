@@ -48,12 +48,12 @@ export const updateMeSchema = z
   })
   .partial();
 
-// POST /admin-handoff: the way into the admin app (docs/architecture.md#signing-in).
+// POST /admin-handoff: the way into the admin app.
 // 403 "passkey_required" unless this session began with a passkey in the last ten minutes.
 export const adminHandoffSchema = z.object({ state: z.string().regex(/^[\w-]{20,100}$/) });
 export type AdminHandoff = { url: string };
 
-// ---- Passkeys (docs/architecture.md#changing-passkeys)
+// ---- Passkeys
 // Adding, renaming and removing one is part of the sign-in library, below /api/auth/passkey.
 // Each change needs a confirmation of its own (error code CONFIRMATION_REQUIRED).
 

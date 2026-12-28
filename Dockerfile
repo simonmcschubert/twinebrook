@@ -3,7 +3,7 @@
 #   web      the membership app and the admin app only (port 3000)
 #   worker   sends emails, runs the scheduled jobs
 #   migrate  apply database migrations, then exit
-#   cli …    the operator command, e.g. `cli create-superadmin` (docs/deployment.md)
+#   cli …    the operator command, e.g. `cli create-superadmin`
 
 FROM node:26.13.1-bookworm-slim AS base
 WORKDIR /app

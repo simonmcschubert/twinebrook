@@ -10,7 +10,7 @@ areas, suggests experiments to try next and shows what changed.
 - **Admin app**, on an address of its own: organizations and members, an inbox
   of what needs attention, analytics, the statements and experiments, and a log.
 - **Private by design**: only the organization itself sees its answers; the
-  community team sees scores ([who sees what](docs/architecture.md#who-sees-what)).
+  community team sees scores.
 - Sign-in with a code by email or a passkey; no passwords.
 - German and English, light and dark, on phones and computers.
 
@@ -65,11 +65,3 @@ To start again with empty data: `docker compose -f compose.dev.yaml down -v`.
 | `apps/server`     | Both APIs, sign-in, emails, worker and operator command |
 | `packages/shared` | API contract, dimensions and scoring                    |
 | `packages/client` | What both apps share                                    |
-
-## Documentation
-
-- [Architecture](docs/architecture.md): how it works, who sees what, and why
-- [Brand](docs/brand.md): name and icon
-- [Configuration](docs/configuration.md): every environment variable
-- [Deployment](docs/deployment.md): a Linux server with Docker and Caddy,
-  upgrades, backups

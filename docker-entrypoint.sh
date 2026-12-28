@@ -7,7 +7,7 @@ case "$1" in
     exec node /app/apps/server/dist/main.mjs "$@"
     ;;
   cli)
-    # The operator command (docs/deployment.md): `cli create-superadmin …`.
+    # The operator command: `cli create-superadmin …`.
     shift
     exec node /app/apps/server/dist/cli.mjs "$@"
     ;;
