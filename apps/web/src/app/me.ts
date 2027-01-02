@@ -22,6 +22,9 @@ export function useMe(): Me {
   return useQuery(meQuery).data!;
 }
 
+/** Everything that decides what the person may see. */
+export const identityOf = (me: Me) => `${me.id} ${me.organization?.id}`;
+
 /** Whether the server no longer knows the session of the person the app still shows. */
 export function useSessionEnded() {
   const { error } = useQuery(meQuery);

@@ -60,7 +60,7 @@ function PreloadPages({ nav }: { nav: NavGroup[] }) {
 
 export function AppLayout() {
   const me = useMe();
-  const same = useSameIdentity(`${me.id} ${me.role}`);
+  const same = useSameIdentity(`${me.id} ${me.role}`, "/signed-out");
   const t = useT(navMessages);
   const format = useFormatter();
   const errorMessage = useErrorMessage();

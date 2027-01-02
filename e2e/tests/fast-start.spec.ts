@@ -161,3 +161,48 @@ test("a new name shows on a page that was loaded ahead", async ({ page }) => {
   await expect(page.getByRole("main").getByText(person.email)).toBeVisible();
   await expect(page.getByRole("main").getByText(person.name)).toHaveCount(0);
 });
+
+test("the admin sign-in page tells other windows who is signed in", async ({ page, context }) => {
+  const before = await signInLead(page);
+  await requestsOf(page, APP_URL, "/team");
+  await context.clearCookies();
+  const admin = await addPerson({ name: "Robin Muster", adminRole: "admin" });
+  const other = await context.newPage();
+  await signIn(other, admin);
+  await other.goto("/admin-sign-in");
+  await expect(page.getByRole("button", { name: admin.name })).toBeVisible();
+  await expect(page.getByRole("button", { name: before.name })).toHaveCount(0);
+});
+
+test("signing out of the admin app signs out its other windows, and does not sign in again", async ({
+  page,
+  context,
+}) => {
+  await signInAdmin(page, await addPerson({ name: "Toni Muster", adminRole: "admin" }));
+  await page.goto(ADMIN_URL);
+  const user = { name: "Toni Muster" };
+  await expect(page.getByRole("button", user)).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(ADMIN_URL);
+  await other.getByRole("button", user).click();
+  await other.getByRole("menuitem", { name: "Abmelden" }).click();
+  await expect(page).toHaveURL(`${ADMIN_URL}/signed-out`);
+  await expect(page.getByRole("heading", { name: "Du bist abgemeldet" })).toBeVisible();
+});
+
+test("a sign-out that fails leaves other windows alone", async ({ page, context }) => {
+  const person = await signInLead(page);
+  await page.goto("/support");
+  await expect(page.getByRole("button", { name: person.name })).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  const other = await context.newPage();
+  await other.route("**/api/auth/sign-out", (route) => route.fulfill({ status: 500, json: {} }));
+  await other.goto("/");
+  await other.getByRole("button", { name: person.name }).click();
+  const left = other.waitForResponse("**/api/auth/sign-out");
+  await other.getByRole("menuitem", { name: "Abmelden" }).click();
+  await left;
+  // The session goes on, so this window comes back to its start page.
+  await expect(other.getByRole("button", { name: person.name })).toBeVisible();
+  expect(await page.evaluate(() => "sameDocument" in window)).toBe(true);
+});

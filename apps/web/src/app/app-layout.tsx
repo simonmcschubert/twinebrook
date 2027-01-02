@@ -6,10 +6,10 @@ import { AppFrame, type FrameLink } from "@meldgrove/ui/app-frame";
 import { useThemePreference } from "@meldgrove/ui/theme";
 import { useFormatter } from "@membership/client/format";
 import { defineMessages, useT } from "@membership/client/i18n";
-import { announceSignOut, useSameIdentity } from "@membership/client/session";
+import { announceIdentity, useSameIdentity } from "@membership/client/session";
 import { Notice } from "@/components/parts";
 import { supportQuery } from "@/modules/support/api";
-import { useConfig, useMe, useSessionEnded } from "./me";
+import { identityOf, useConfig, useMe, useSessionEnded } from "./me";
 import { NAVIGATION, navMessages } from "./navigation";
 import { useCrumbs } from "./page";
 import { PreloadPages } from "./preload-pages";
@@ -78,7 +78,7 @@ export function AppLayout() {
       document.getElementById("main")?.focus({ preventScroll: true });
   }, [location.pathname]);
 
-  const same = useSameIdentity(`${me.id} ${me.organization?.id}`);
+  const same = useSameIdentity(identityOf(me), "/sign-in");
   const sessionEnded = useSessionEnded();
   useEffect(() => {
     if (!sessionEnded) return;
@@ -91,12 +91,12 @@ export function AppLayout() {
 
   const signOut = async () => {
     // Without the auth client, which only the sign-in and the settings need.
-    await fetch("/api/auth/sign-out", {
+    const response = await fetch("/api/auth/sign-out", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",
     });
-    announceSignOut();
+    if (response.ok) announceIdentity("");
     window.location.assign("/sign-in");
   };
 

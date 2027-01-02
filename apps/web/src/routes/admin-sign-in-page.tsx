@@ -10,7 +10,8 @@ import { LoadingState } from "@meldgrove/ui/states";
 import { api, ApiError } from "@membership/client/api";
 import { useErrorMessage } from "@membership/client/errors";
 import { defineMessages, useT } from "@membership/client/i18n";
-import { meQuery, useConfig, useMe } from "@/app/me";
+import { announceIdentity } from "@membership/client/session";
+import { identityOf, meQuery, useConfig, useMe } from "@/app/me";
 import { ConfirmWithCode } from "@/components/confirm-identity";
 import { authClient, deviceName, isCancelled, passkeysSupported, type AuthError } from "@/lib/auth-client";
 import { common } from "@/lib/common";
@@ -73,6 +74,8 @@ export function AdminSignInPage() {
   const message = useErrorMessage();
   const client = useQueryClient();
   const me = useMe();
+  // This page has no frame, which does it elsewhere. A passkey here can belong to another account.
+  useEffect(() => announceIdentity(identityOf(me)), [me]);
   const { adminUrl } = useConfig();
   const { state } = adminSignInRoute.useSearch();
   const valid = adminHandoffSchema.safeParse({ state }).success;

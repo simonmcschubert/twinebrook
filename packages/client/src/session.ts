@@ -4,9 +4,9 @@ import { useQueryClient } from "@tanstack/react-query";
 /** Between the windows of one app: who is signed in, or "" after a sign-out. */
 const CHANNEL = "session";
 
-export function announceSignOut() {
+export function announceIdentity(identity: string) {
   const channel = new BroadcastChannel(CHANNEL);
-  channel.postMessage("");
+  channel.postMessage(identity);
   channel.close();
 }
 
@@ -14,18 +14,17 @@ export function announceSignOut() {
  * Whether the app still belongs to the person it was opened for. Otherwise, e.g.
  * after a sign-in in another window, it starts again. Show nothing until then:
  * everything loaded so far is of the person before. `identity` is everything
- * that decides what the person may see.
+ * that decides what the person may see. After a sign-out it goes to
+ * `signedOutPath`, because starting again could sign the person in again.
  */
-export function useSameIdentity(identity: string): boolean {
+export function useSameIdentity(identity: string, signedOutPath: string): boolean {
   const client = useQueryClient();
   const [first] = useState(identity);
-  const [replaced, setReplaced] = useState(false);
-  const same = identity === first && !replaced;
+  const [current, setCurrent] = useState(identity);
+  const same = identity === first && current === first;
   useEffect(() => {
     const channel = new BroadcastChannel(CHANNEL);
-    channel.onmessage = ({ data }) => {
-      if (data !== first) setReplaced(true);
-    };
+    channel.onmessage = ({ data }) => setCurrent(data);
     channel.postMessage(first);
     // A session can also end without a word. Windows side by side get the focus, but never become visible.
     const ask = () => void client.refetchQueries({ queryKey: ["me"] });
@@ -36,7 +35,9 @@ export function useSameIdentity(identity: string): boolean {
     };
   }, [client, first]);
   useEffect(() => {
-    if (!same) window.location.reload();
-  }, [same]);
+    if (same) return;
+    if (current) window.location.reload();
+    else window.location.assign(signedOutPath);
+  }, [same, current, signedOutPath]);
   return same;
 }
