@@ -1,4 +1,5 @@
 import type { ErrorBody } from "@membership/shared/api/common";
+import { forgetEarly, takeEarly } from "./early";
 
 /** An error answer of the API. Show it with `useErrorMessage` (errors.ts). */
 export class ApiError extends Error {
@@ -36,15 +37,20 @@ async function request<T>(
   path: string,
   options: { query?: Query; body?: unknown; signal?: AbortSignal; quiet?: boolean } = {},
 ): Promise<T> {
-  const response = await fetch(apiUrl(path, options.query), {
-    method,
-    headers: {
-      accept: "application/json",
-      ...(options.body === undefined ? {} : { "content-type": "application/json" }),
-    },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    signal: options.signal,
-  });
+  const url = apiUrl(path, options.query);
+  if (method !== "GET") forgetEarly();
+  const early = method === "GET" ? await takeEarly(url) : undefined;
+  const response =
+    early ??
+    (await fetch(url, {
+      method,
+      headers: {
+        accept: "application/json",
+        ...(options.body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      signal: options.signal,
+    }));
   const text = await response.text();
   let data: unknown = null;
   try {
@@ -53,7 +59,10 @@ async function request<T>(
     // Not JSON, e.g. an error page of the proxy.
   }
   if (response.ok) return data as T;
-  if (response.status === 401 && !options.quiet) onUnauthorized?.();
+  if (response.status === 401) {
+    forgetEarly();
+    if (!options.quiet) onUnauthorized?.();
+  }
   const error = (data as Partial<ErrorBody> | null)?.error;
   throw new ApiError(
     response.status,

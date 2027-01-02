@@ -25,9 +25,10 @@ const log = (tx: Tx, actor: Admin, action: LogAction, subject: string) =>
 
 // ---- Statements. Rounds keep the texts they opened with, so nothing here touches them.
 
+/** How many rounds asked each statement. A round asks a statement once. */
 async function statementUses(db: DbOrTx): Promise<Map<string, number>> {
   const { rows } = await db.execute<{ id: string; uses: number }>(sql`
-    select s->>'id' as id, count(distinct r.id) as uses
+    select s->>'id' as id, count(*) as uses
     from rounds r, jsonb_array_elements(r.statements) s group by 1`);
   return new Map(rows.map((row) => [row.id, row.uses]));
 }

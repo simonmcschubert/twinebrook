@@ -1,18 +1,21 @@
 import { useEffect } from "react";
-import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
+import { lazyRouteComponent, Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { AppFrame, type FrameLink } from "@meldgrove/ui/app-frame";
 import { useThemePreference } from "@meldgrove/ui/theme";
 import { useFormatter } from "@membership/client/format";
 import { defineMessages, useT } from "@membership/client/i18n";
-import { authClient } from "@/lib/auth-client";
+import { announceIdentity, useSameIdentity } from "@membership/client/session";
 import { Notice } from "@/components/parts";
 import { supportQuery } from "@/modules/support/api";
-import { useConfig, useMe } from "./me";
+import { identityOf, useConfig, useMe, useSessionEnded } from "./me";
 import { NAVIGATION, navMessages } from "./navigation";
 import { useCrumbs } from "./page";
-import { Welcome } from "./welcome";
+import { PreloadPages } from "./preload-pages";
+
+/** Only for the first sign-in. */
+const Welcome = lazyRouteComponent(() => import("./welcome"), "Welcome");
 
 const messages = defineMessages({
   de: {
@@ -75,10 +78,25 @@ export function AppLayout() {
       document.getElementById("main")?.focus({ preventScroll: true });
   }, [location.pathname]);
 
+  const same = useSameIdentity(identityOf(me), "/sign-in");
+  const sessionEnded = useSessionEnded();
+  useEffect(() => {
+    if (!sessionEnded) return;
+    const { pathname, search } = window.location;
+    void router.navigate({ to: "/sign-in", search: { redirect: pathname + search }, ignoreBlocker: true });
+  }, [sessionEnded, router]);
+
+  if (!same) return null;
   if (!me.name.trim()) return <Welcome />;
 
   const signOut = async () => {
-    await authClient.signOut();
+    // Without the auth client, which only the sign-in and the settings need.
+    const response = await fetch("/api/auth/sign-out", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    if (response.ok) announceIdentity("");
     window.location.assign("/sign-in");
   };
 
@@ -114,6 +132,7 @@ export function AppLayout() {
       >
         <MembershipBanner />
         <Outlet />
+        {me.organization && <PreloadPages />}
       </AppFrame>
     </CrumbsProvider>
   );

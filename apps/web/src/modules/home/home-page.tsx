@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Building2 } from "lucide-react";
 import type { ClosedRound, Home } from "@membership/shared/api/member";
 import { Button } from "@meldgrove/ui/button";
 import { EmptyState } from "@meldgrove/ui/states";
-import { api } from "@membership/client/api";
 import { ScoreRadar } from "@membership/client/charts";
 import { useFormatter } from "@membership/client/format";
 import { useT } from "@membership/client/i18n";
@@ -13,12 +12,11 @@ import { useConfig, useMe } from "@/app/me";
 import { AppPage } from "@/app/page";
 import { QueryView, Section } from "@/components/parts";
 import { ScoreTable, useScoreSeries } from "@/components/scores";
-import { RoundProgress } from "@/modules/check/check-page";
+import { RoundProgress } from "@/modules/check/round-progress";
 import { RunRows } from "@/modules/experiments/cards";
+import { homeQuery } from "./api";
 import { messages } from "./messages";
 import { TasksSection } from "./tasks";
-
-const homeQuery = queryOptions({ queryKey: ["home"], queryFn: () => api.get<Home>("/home") });
 
 /** Before the first results: what will happen, and how far it is. */
 function StartSection({ home }: { home: Home }) {

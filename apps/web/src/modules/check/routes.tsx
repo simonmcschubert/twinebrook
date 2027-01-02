@@ -1,22 +1,25 @@
 import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
-import { z } from "zod";
 import { DIMENSIONS } from "@membership/shared/dimensions";
+import { choiceParam } from "@/lib/search";
 import { organizationRoute } from "@/routes/app";
+import { roundsQuery } from "./api";
+
+const STEPS = ["intro", ...DIMENSIONS, "review"] as const;
 
 const checkRoute = createRoute({
   getParentRoute: () => organizationRoute,
   path: "/check",
+  loader: ({ context }) => {
+    void context.queryClient.prefetchQuery(roundsQuery);
+  },
   component: lazyRouteComponent(() => import("./check-page"), "CheckPage"),
 });
 
 export const questionnaireRoute = createRoute({
   getParentRoute: () => organizationRoute,
   path: "/check/$roundId",
-  validateSearch: z.object({
-    step: z
-      .enum(["intro", ...DIMENSIONS, "review"])
-      .optional()
-      .catch(undefined),
+  validateSearch: (search: Record<string, unknown>): { step?: (typeof STEPS)[number] } => ({
+    step: choiceParam(STEPS, search.step),
   }),
   component: lazyRouteComponent(() => import("./questionnaire-page"), "QuestionnairePage"),
 });

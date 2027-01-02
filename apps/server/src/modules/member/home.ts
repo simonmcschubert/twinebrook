@@ -15,12 +15,17 @@ const router = new Hono<MemberEnv>();
 router.get("/home", async (c) => {
   const { id, adminRole, organization } = requireMember(c);
   const db = getDb();
-  const { rounds, nextRoundOn } = await roundList(db, organization);
+  const [{ rounds, nextRoundOn }, results, runs, ownPasskeys] = await Promise.all([
+    roundList(db, organization),
+    resultsFor(db, organization.id),
+    runRows(db, organization.id),
+    db.$count(passkeys, eq(passkeys.userId, id)),
+  ]);
   const home = {
     openRound: rounds.find((round) => round.status === "open") ?? null,
     nextRoundOn,
-    results: await resultsFor(db, organization.id),
-    runs: (await runRows(db, organization.id)).map(toRun),
+    results,
+    runs: runs.map(toRun),
   };
   const tasks = tasksFor({
     ...home,
@@ -28,7 +33,7 @@ router.get("/home", async (c) => {
       id,
       adminRole,
       role: organization.role,
-      passkeys: await db.$count(passkeys, eq(passkeys.userId, id)),
+      passkeys: ownPasskeys,
     },
     state: organization.state,
   });

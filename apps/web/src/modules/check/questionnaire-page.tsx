@@ -37,7 +37,7 @@ import { common } from "@/lib/common";
 import { AnswerQueue, type Answers, type QueueState } from "./answer-queue";
 import { questionnaireQuery, roundsQuery, saveAnswer, useSubmit, type LoadedQuestionnaire } from "./api";
 import { messages } from "./messages";
-import { RoundProgress } from "./check-page";
+import { RoundProgress } from "./round-progress";
 import { questionnaireRoute } from "./routes";
 import { StatementField } from "./statement-field";
 import { missingIn, neighbors, resumeAt, stepsOf, type Place, type Step } from "./steps";

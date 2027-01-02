@@ -65,14 +65,26 @@ export async function roundSummaries(
   roundId?: string,
 ): Promise<RoundSummary[]> {
   const rows = await db
-    .select({ round: rounds, answered: answeredIn(sql`rounds.id`) })
+    .select({
+      id: rounds.id,
+      number: rounds.number,
+      openedAt: rounds.openedAt,
+      dueOn: rounds.dueOn,
+      closedAt: rounds.closedAt,
+      answered: answeredIn(sql`rounds.id`),
+      total: sql<number>`jsonb_array_length(${rounds.statements})`,
+    })
     .from(rounds)
     .where(and(ofOrganization(organizationId), roundId ? eq(rounds.id, roundId) : undefined))
     .orderBy(desc(rounds.number));
-  return rows.map(({ round, answered }) => summarize(round, answered));
+  return rows.map(({ answered, total, ...round }) => summarize(round, answered, total));
 }
 
-function summarize(round: Round, answered: number): RoundSummary {
+function summarize(
+  round: Pick<Round, "id" | "number" | "openedAt" | "dueOn" | "closedAt">,
+  answered: number,
+  total: number,
+): RoundSummary {
   return {
     id: round.id,
     number: round.number,
@@ -81,7 +93,7 @@ function summarize(round: Round, answered: number): RoundSummary {
     dueOn: round.dueOn,
     closedAt: round.closedAt?.toISOString() ?? null,
     answered,
-    total: round.statements.length,
+    total,
   };
 }
 
@@ -99,11 +111,13 @@ export async function roundList(
   db: DbOrTx,
   organization: { id: string; state: OrganizationState },
 ): Promise<RoundList> {
-  const list = await roundSummaries(db, organization.id);
-  const people = await db.$count(users, eq(users.organizationId, organization.id));
+  const [list, people, { roundEveryMonths }] = await Promise.all([
+    roundSummaries(db, organization.id),
+    db.$count(users, eq(users.organizationId, organization.id)),
+    getSettings(db),
+  ]);
   const closedAt = list[0]?.closedAt;
   if (!closedAt || organization.state !== "active") return { rounds: list, nextRoundOn: null, people };
-  const { roundEveryMonths } = await getSettings(db);
   const day = nextRoundDay(new Date(closedAt), roundEveryMonths);
   return { rounds: list, nextRoundOn: day < today() ? today() : day, people };
 }
@@ -122,7 +136,7 @@ export async function questionnaire(
   // Another lead may be saving. Count the answers we actually return.
   const given = await answersOf(db, round.id);
   return {
-    round: summarize(round, given.size),
+    round: summarize(round, given.size, round.statements.length),
     statements: round.statements,
     answers: Object.fromEntries(given),
   };

@@ -1,12 +1,14 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { AppConfig, Me } from "@membership/shared/api/member";
-import { api } from "@membership/client/api";
+import { api, ApiError } from "@membership/client/api";
 
 export const meQuery = queryOptions({
   queryKey: ["me"],
   // Quiet: the routes send people to the sign-in page themselves.
   queryFn: () => api.get<Me>("/me", undefined, { quiet: true }),
   staleTime: 60_000,
+  // Someone may have signed out or in in another tab.
+  refetchOnWindowFocus: "always",
 });
 
 const configQuery = queryOptions({
@@ -18,6 +20,15 @@ const configQuery = queryOptions({
 /** The signed-in person. Only below the app route, which loads it first. */
 export function useMe(): Me {
   return useQuery(meQuery).data!;
+}
+
+/** Everything that decides what the person may see. */
+export const identityOf = (me: Me) => `${me.id} ${me.organization?.id}`;
+
+/** Whether the server no longer knows the session of the person the app still shows. */
+export function useSessionEnded() {
+  const { error } = useQuery(meQuery);
+  return error instanceof ApiError && error.status === 401;
 }
 
 /** The person's organization. Only on pages behind `requireOrganization`. */

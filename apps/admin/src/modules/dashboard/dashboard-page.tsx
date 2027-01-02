@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import type { AdminDashboard, Kpi } from "@membership/shared/api/admin";
-import { api } from "@membership/client/api";
 import { useFormatter } from "@membership/client/format";
 import { defineMessages, useLocale, useT } from "@membership/client/i18n";
 import { CountChart } from "@membership/client/charts";
@@ -21,6 +20,7 @@ import { common } from "@/lib/texts";
 import { InboxIcon } from "@/modules/inbox/inbox-row";
 import { inboxText } from "@/modules/inbox/text";
 import { logText } from "@/modules/log/text";
+import { dashboardQuery } from "./api";
 
 const messages = defineMessages({
   de: {
@@ -213,11 +213,7 @@ export function DashboardPage() {
   const t = useT(messages);
   const format = useFormatter();
   const { name } = useMe();
-  const dashboard = useQuery({
-    queryKey: ["dashboard"],
-    queryFn: ({ signal }) => api.get<AdminDashboard>("/dashboard", undefined, { signal }),
-    refetchInterval: 60_000,
-  });
+  const dashboard = useQuery({ ...dashboardQuery, refetchInterval: 60_000 });
   const firstName = name.trim().split(/\s+/)[0];
   return (
     <Page>

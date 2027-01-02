@@ -9,7 +9,11 @@ export function useUpdateMe() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (changes: z.infer<typeof updateMeSchema>) => api.patch<Me>("/me", changes),
-    onSuccess: (me) => client.setQueryData(meQuery.queryKey, me),
+    onSuccess: (me) => {
+      client.setQueryData(meQuery.queryKey, me);
+      // Other pages show the name too, and some are loaded already.
+      client.removeQueries({ type: "inactive" });
+    },
   });
 }
 

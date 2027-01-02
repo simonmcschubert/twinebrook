@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { announceIdentity } from "@membership/client/session";
 
 let leaving = false;
 
@@ -18,5 +19,6 @@ export async function signOut(queryClient: QueryClient) {
   if (!response.ok) throw new Error("Signing out failed");
   // Nobody should come back to the data with the browser's back button.
   queryClient.clear();
+  announceIdentity("");
   window.location.assign("/signed-out");
 }

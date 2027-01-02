@@ -22,7 +22,7 @@ import { messages } from "./messages";
 export type InboxChange = z.input<typeof updateInboxSchema>;
 
 // Every entry below "inbox" holds an Inbox, so a change can go through all of them.
-const inboxQuery = (search: InboxSearch, size?: number) => {
+export const inboxQuery = (search: InboxSearch, size?: number) => {
   const query = {
     status: search.status ?? "open",
     type: search.type,

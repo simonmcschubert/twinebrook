@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
@@ -10,6 +10,8 @@ import { api } from "@membership/client/api";
 import { useErrorMessage } from "@membership/client/errors";
 import { useFormatter } from "@membership/client/format";
 import { useLocalized, useT } from "@membership/client/i18n";
+import { useWhenIdle } from "@membership/client/idle";
+import { useSameIdentity } from "@membership/client/session";
 import { AppFrame, type FrameLink, type NavGroup, type SearchResult } from "@meldgrove/ui/app-frame";
 import { Button } from "@meldgrove/ui/button";
 import { useThemePreference } from "@meldgrove/ui/theme";
@@ -19,6 +21,7 @@ import { experimentsQuery } from "@/modules/content/api";
 import { useOpenCount } from "@/modules/inbox/api";
 import { organizationQuery } from "@/modules/organizations/api";
 import { threadQuery } from "@/modules/support/api";
+
 import { crumbsFor, NAVIGATION, navMessages } from "./navigation";
 
 // `exact`: otherwise every link the address starts with counts as the current page.
@@ -43,8 +46,21 @@ function useRecordName(pathname: string): string | undefined {
   return experiment && localized(experiment.title);
 }
 
+/** Loads the pages of the sidebar ahead, so that they open at once. */
+function PreloadPages({ nav }: { nav: NavGroup[] }) {
+  const router = useRouter();
+  const done = useRef(false);
+  useWhenIdle(() => {
+    if (done.current) return;
+    done.current = true;
+    for (const { href } of nav.flatMap((group) => group.items)) void router.preloadRoute({ to: href });
+  });
+  return null;
+}
+
 export function AppLayout() {
   const me = useMe();
+  const same = useSameIdentity(`${me.id} ${me.role}`, "/signed-out");
   const t = useT(navMessages);
   const format = useFormatter();
   const errorMessage = useErrorMessage();
@@ -94,6 +110,7 @@ export function AppLayout() {
     ];
   };
 
+  if (!same) return null;
   return (
     <AppFrame
       app={{ name, icon: null }}
@@ -118,6 +135,7 @@ export function AppLayout() {
       search={{ find }}
     >
       <Outlet />
+      <PreloadPages nav={nav} />
     </AppFrame>
   );
 }

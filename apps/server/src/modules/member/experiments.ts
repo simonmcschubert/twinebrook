@@ -12,12 +12,13 @@ const router = new Hono<MemberEnv>();
 router.get("/experiments", async (c) => {
   const { organization } = requireMember(c);
   const db = getDb();
-  const newest = (await closedRounds(db, organization.id)).at(-1);
-  const list = experimentList(
-    await experimentCards(db, organization.id),
-    await focusOf(db, organization.id),
-    newest ? scoresOf(newest.results) : null,
-  );
+  const [closed, cards, focus] = await Promise.all([
+    closedRounds(db, organization.id),
+    experimentCards(db, organization.id),
+    focusOf(db, organization.id),
+  ]);
+  const newest = closed.at(-1);
+  const list = experimentList(cards, focus, newest ? scoresOf(newest.results) : null);
   return c.json(list satisfies ExperimentList);
 });
 

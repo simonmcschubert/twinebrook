@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import type { RoundList, RoundSummary } from "@membership/shared/api/member";
 import { Button } from "@meldgrove/ui/button";
 import { ConfirmDialog } from "@meldgrove/ui/confirm-dialog";
-import { Progress } from "@meldgrove/ui/progress";
 import { useFormatter } from "@membership/client/format";
 import { useT } from "@membership/client/i18n";
 import { useMay } from "@/app/me";
@@ -15,21 +14,7 @@ import { QueryView, Section } from "@/components/parts";
 import { common, useErrorToast } from "@/lib/common";
 import { roundsQuery, useStartRound } from "./api";
 import { messages } from "./messages";
-
-/** How many statements have an answer, as a bar and in words. */
-export function RoundProgress({ round }: { round: RoundSummary }) {
-  const t = useT(messages);
-  return (
-    <div className="grid gap-2">
-      <p className="text-sm">{t("progress", { count: round.answered, of: round.total })}</p>
-      <Progress
-        value={(round.answered / round.total) * 100}
-        aria-hidden="true"
-        className="bg-muted *:bg-(--series-now)"
-      />
-    </div>
-  );
-}
+import { RoundProgress } from "./round-progress";
 
 function OpenRound({ round }: { round: RoundSummary }) {
   const t = useT(messages);

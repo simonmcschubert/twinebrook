@@ -1,11 +1,15 @@
 import { createRoute, lazyRouteComponent, notFound } from "@tanstack/react-router";
-import { z } from "zod";
-import { dimensionSchema } from "@membership/shared/api/common";
+import { DIMENSIONS } from "@membership/shared/dimensions";
+import { choiceParam, idParam } from "@/lib/search";
 import { organizationRoute } from "@/routes/app";
+import { dimensionQuery, resultsQuery } from "./api";
 
 const resultsRoute = createRoute({
   getParentRoute: () => organizationRoute,
   path: "/results",
+  loader: ({ context }) => {
+    void context.queryClient.prefetchQuery(resultsQuery);
+  },
   component: lazyRouteComponent(() => import("./results-page"), "ResultsPage"),
 });
 
@@ -14,13 +18,17 @@ export const dimensionRoute = createRoute({
   path: "/results/$dimension",
   params: {
     parse: ({ dimension }) => {
-      const parsed = dimensionSchema.safeParse(dimension);
-      if (!parsed.success) throw notFound();
-      return { dimension: parsed.data };
+      const known = choiceParam(DIMENSIONS, dimension);
+      if (!known) throw notFound();
+      return { dimension: known };
     },
     stringify: ({ dimension }) => ({ dimension }),
   },
-  validateSearch: z.object({ round: z.uuid().optional().catch(undefined) }),
+  validateSearch: (search: Record<string, unknown>): { round?: string } => ({ round: idParam(search.round) }),
+  loader: ({ context, params, location }) => {
+    if (!location.searchStr)
+      void context.queryClient.prefetchQuery(dimensionQuery(params.dimension, undefined));
+  },
   component: lazyRouteComponent(() => import("./dimension-page"), "DimensionPage"),
 });
 

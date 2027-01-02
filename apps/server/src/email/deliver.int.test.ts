@@ -77,6 +77,16 @@ it("skips a busy email and picks it up once after the other worker rolls back", 
   expect(send).toHaveBeenCalledTimes(2);
 });
 
+it("sends sign-in codes before emails that have waited longer", async () => {
+  await sendEmail(getDb(), person, { ...code, kind: "round_opened", subject: "A new round" });
+  await getDb()
+    .update(emails)
+    .set({ nextAttemptAt: new Date(0) });
+  await sendEmail(getDb(), person, code);
+  expect(await deliverDue()).toBe(2);
+  expect(send.mock.calls.map(([email]) => email.subject)).toEqual([code.subject, "A new round"]);
+});
+
 it("keeps a temporary failure across reconnects and clears the code after sending", async () => {
   await sendEmail(getDb(), person, code);
   send.mockRejectedValueOnce({ responseCode: 451, message: "try later" });

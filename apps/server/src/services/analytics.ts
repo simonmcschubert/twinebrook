@@ -116,8 +116,8 @@ async function monthly(db: DbOrTx, months: Month[]): Promise<Analytics["months"]
     growth(db, months),
     db.execute<{ active: number; started: number; finished: number }>(sql`
       select
-        (select count(distinct a.user_id) from activity_days a join users u on u.id = a.user_id
-          where u.organization_id is not null and a.day between m.first and m.last) as active,
+        (select count(*) from users u where u.organization_id is not null and exists (
+          select 1 from activity_days a where a.user_id = u.id and a.day between m.first and m.last)) as active,
         (select count(*) from runs r where r.started_on between m.first and m.last) as started,
         (select count(*) from runs r where ${dayIn("r.finished_at")} between m.first and m.last) as finished
       from ${monthTable(months)} order by m.first`),
@@ -133,11 +133,10 @@ async function weekly(db: DbOrTx, weeks: number): Promise<Analytics["weeks"]> {
   const monday = addDays(day, -((new Date(day).getUTCDay() + 6) % 7));
   const mondays = Array.from({ length: weeks }, (_, index) => addDays(monday, (index + 1 - weeks) * 7));
   const { rows } = await db.execute<{ week: string; active: number }>(sql`
-    select w.monday::text as week, count(distinct u.id) as active
-    from unnest(${sql.param(mondays)}::date[]) as w (monday)
-    left join activity_days a on a.day between w.monday and w.monday + 6
-    left join users u on u.id = a.user_id and u.organization_id is not null
-    group by w.monday order by w.monday`);
+    select w.monday::text as week,
+      (select count(*) from users u where u.organization_id is not null and exists (
+        select 1 from activity_days a where a.user_id = u.id and a.day between w.monday and w.monday + 6)) as active
+    from unnest(${sql.param(mondays)}::date[]) as w (monday) order by w.monday`);
   return rows;
 }
 
@@ -183,11 +182,10 @@ async function engagement(db: DbOrTx): Promise<Analytics["engagement"]> {
   const { rows } = await db.execute<Analytics["engagement"][number]>(sql`
     select * from (
       select o.id, o.name, count(*) as members,
-        count(*) filter (where exists (
-          select 1 from activity_days a
-          where a.user_id = u.id and a.day > ${addDays(day, -ACTIVE_DAYS)}
-        )) as active
+        count(a.user_id) as active
       from organizations o join users u on u.organization_id = o.id and u.joined_at is not null
+      left join (select distinct user_id from activity_days where day > ${addDays(day, -ACTIVE_DAYS)}) a
+        on a.user_id = u.id
       where ${isActive(day)}
       group by o.id
     ) shares

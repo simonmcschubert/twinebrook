@@ -7,14 +7,14 @@ import { currentMailer } from "./mailer";
 /** Minutes to wait after the first, second, … failed attempt; then the email has failed. */
 const RETRY_MINUTES = [1, 5, 30, 120];
 
-/** Sends one due email. Returns false when none is due. */
+/** Sends one due email, sign-in codes first: someone is waiting for them. Returns false when none is due. */
 async function deliverNext(): Promise<boolean> {
   return getDb().transaction(async (tx) => {
     const [email] = await tx
       .select()
       .from(emails)
       .where(and(eq(emails.status, "queued"), lte(emails.nextAttemptAt, sql`now()`)))
-      .orderBy(asc(emails.nextAttemptAt))
+      .orderBy(sql`${emails.kind} = 'sign_in_code' desc`, asc(emails.nextAttemptAt))
       .limit(1)
       .for("update", { skipLocked: true });
     if (!email) return false;

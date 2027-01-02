@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { DIMENSIONS, type Dimension } from "@membership/shared/dimensions";
-import { peerAverage, scoresOf, type DimensionScores, type RoundResults } from "@membership/shared/scoring";
+import { MIN_PEERS, scoresOf, type DimensionScores, type RoundResults } from "@membership/shared/scoring";
 import type { ClosedRound, DimensionDetail, Results } from "@membership/shared/api/member";
 import { audit, type LogActor } from "../core/audit";
 import { today } from "../core/dates";
@@ -9,14 +9,14 @@ import { organizations, rounds } from "../db/schema";
 import { notFound } from "../http/errors";
 import { experimentCards, withoutState } from "./experiments";
 import { isActive } from "./organizations";
-import { answersOf, type Round } from "./rounds";
+import { answersOf } from "./rounds";
 
-type Closed = Round & { results: RoundResults; closedAt: Date };
+type Closed = { id: string; number: number; closedAt: Date; results: RoundResults };
 
-/** Closed rounds, oldest first. Results of an open round never leave the database. */
+/** Closed rounds without their statements, oldest first. Results of an open round never leave the database. */
 export async function closedRounds(db: DbOrTx, organizationId: string): Promise<Closed[]> {
   return (await db
-    .select()
+    .select({ id: rounds.id, number: rounds.number, closedAt: rounds.closedAt, results: rounds.results })
     .from(rounds)
     .where(and(eq(rounds.organizationId, organizationId), isNotNull(rounds.closedAt)))
     .orderBy(asc(rounds.number))) as Closed[];
@@ -29,18 +29,31 @@ export const toClosedRound = (round: Closed): ClosedRound => ({
   scores: scoresOf(round.results),
 });
 
-/** Average the latest closed scores of active organizations. Only admin analytics includes everyone. */
+/**
+ * Averages the latest closed scores of active organizations. Every organization
+ * counts once, whatever its size. Null for a dimension fewer than MIN_PEERS
+ * organizations have a score for. Only admin analytics includes everyone.
+ */
 export async function averageScores(
   db: DbOrTx,
   excludeOrganizationId: string | null,
 ): Promise<DimensionScores> {
-  const { rows } = await db.execute<{ results: RoundResults }>(sql`
-    select distinct on (r.organization_id) r.results
-    from rounds r join organizations o on o.id = r.organization_id
-    where r.closed_at is not null and ${isActive(today())}
-      ${excludeOrganizationId === null ? sql`` : sql`and r.organization_id <> ${excludeOrganizationId}`}
-    order by r.organization_id, r.number desc`);
-  return peerAverage(rows.map((row) => scoresOf(row.results)));
+  const { rows } = await db.execute<{ dimension: Dimension; score: number }>(sql`
+    select d.dimension, avg((newest.results #>> array['dimensions', d.dimension, 'score'])::float8) as score
+    from organizations o
+    cross join lateral (
+      select r.results from rounds r
+      where r.organization_id = o.id and r.closed_at is not null
+      order by r.number desc limit 1
+    ) newest
+    cross join unnest(${sql.param(DIMENSIONS)}::text[]) as d (dimension)
+    where ${isActive(today())}
+      ${excludeOrganizationId === null ? sql`` : sql`and o.id <> ${excludeOrganizationId}`}
+      and newest.results #>> array['dimensions', d.dimension, 'score'] is not null
+    group by d.dimension
+    having count(*) >= ${MIN_PEERS}`);
+  const known = new Map(rows.map(({ dimension, score }) => [dimension, score]));
+  return Object.fromEntries(DIMENSIONS.map((key) => [key, known.get(key) ?? null])) as DimensionScores;
 }
 
 export async function focusOf(db: DbOrTx, organizationId: string): Promise<Dimension[]> {
@@ -52,12 +65,12 @@ export async function focusOf(db: DbOrTx, organizationId: string): Promise<Dimen
 }
 
 export async function resultsFor(db: DbOrTx, organizationId: string): Promise<Results> {
-  const closed = await closedRounds(db, organizationId);
-  return {
-    rounds: closed.map(toClosedRound),
-    peers: await averageScores(db, organizationId),
-    focus: await focusOf(db, organizationId),
-  };
+  const [closed, peers, focus] = await Promise.all([
+    closedRounds(db, organizationId),
+    averageScores(db, organizationId),
+    focusOf(db, organizationId),
+  ]);
+  return { rounds: closed.map(toClosedRound), peers, focus };
 }
 
 const MAX_SUGGESTIONS = 3;
@@ -74,20 +87,25 @@ export async function dimensionDetail(
   const round = closed[index];
   if (!round) throw notFound();
   const before = closed[index - 1];
-  const answers = await answersOf(db, round.id);
-  const previous = before && (await answersOf(db, before.id));
-  const cards = await experimentCards(db, organizationId);
+  const [[asked], answers, previous, cards, peers] = await Promise.all([
+    db.select({ statements: rounds.statements }).from(rounds).where(eq(rounds.id, round.id)),
+    answersOf(db, round.id),
+    before && answersOf(db, before.id),
+    experimentCards(db, organizationId),
+    averageScores(db, organizationId),
+  ]);
+  if (!asked) throw notFound();
   return {
     dimension,
     round: toClosedRound(round),
     result: round.results.dimensions[dimension],
-    peers: (await averageScores(db, organizationId))[dimension],
+    peers: peers[dimension],
     history: closed.map((one) => ({
       number: one.number,
       closedAt: one.closedAt.toISOString(),
       score: one.results.dimensions[dimension].score,
     })),
-    statements: round.statements
+    statements: asked.statements
       .filter((statement) => statement.dimension === dimension)
       .map(({ id, text }) => ({
         id,
