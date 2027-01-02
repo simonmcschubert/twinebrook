@@ -1,12 +1,5 @@
 import { useCallback } from "react";
-import {
-  keepPreviousData,
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { z } from "zod";
 import type { AdminNames, Inbox, InboxItem, updateInboxSchema } from "@membership/shared/api/admin";
@@ -14,6 +7,7 @@ import { api } from "@membership/client/api";
 import { useErrorMessage } from "@membership/client/errors";
 import { useFormatter } from "@membership/client/format";
 import { useT } from "@membership/client/i18n";
+import { refreshAll } from "@membership/client/query";
 import { pageRange } from "@/lib/search";
 import { common } from "@/lib/texts";
 import type { InboxSearch } from "./filters";
@@ -80,12 +74,6 @@ export function changedInbox(inbox: Inbox, before: InboxItem, after: InboxItem):
   };
 }
 
-const refresh = (queryClient: QueryClient) =>
-  Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["inbox"] }),
-    queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
-  ]);
-
 /** Changes an item at once and tells the server; every change of status can be undone from its toast. */
 export function useChangeItem() {
   const queryClient = useQueryClient();
@@ -110,7 +98,7 @@ export function useChangeItem() {
       for (const [key, inbox] of context?.before ?? []) queryClient.setQueryData(key, inbox);
       toast.error(errorMessage(error));
     },
-    onSettled: () => refresh(queryClient),
+    onSettled: () => refreshAll(queryClient),
   });
 
   return useCallback(

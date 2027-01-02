@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import type { Dimension } from "@membership/shared/dimensions";
 import type { DimensionDetail, Results } from "@membership/shared/api/member";
 import { api } from "@membership/client/api";
-import { useChange } from "@/lib/query";
+import { useChange } from "@membership/client/query";
 
 export const resultsQuery = queryOptions({
   queryKey: ["results"],

@@ -8,7 +8,7 @@ import type {
 } from "@membership/shared/api/member";
 import type { Answer } from "@membership/shared/scoring";
 import { api } from "@membership/client/api";
-import { useChange } from "@/lib/query";
+import { useChange } from "@membership/client/query";
 import { beginAnswerRead } from "./answer-queue";
 
 export const roundsQuery = queryOptions({

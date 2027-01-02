@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import type {
   AdminExperiment,
@@ -9,6 +9,7 @@ import type {
 } from "@membership/shared/api/admin";
 import type { Dimension } from "@membership/shared/dimensions";
 import { api } from "@membership/client/api";
+import { refreshAll, useChange } from "@membership/client/query";
 
 export type StatementInput = z.input<typeof statementSchema>;
 
@@ -22,24 +23,21 @@ export const experimentsQuery = queryOptions({
   queryFn: ({ signal }) => api.get<AdminExperimentList>("/content/experiments", undefined, { signal }),
 });
 
-function useStatementMutation<T>(send: (input: T) => Promise<StatementList>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: send,
-    onSuccess: (list) => queryClient.setQueryData(statementsQuery.queryKey, list),
-  });
-}
+const showStatements = (client: QueryClient, list: StatementList) =>
+  void client.setQueryData(statementsQuery.queryKey, list);
 
 /** Creates a statement, or changes the one with `id`. */
 export const useSaveStatement = (id?: string) =>
-  useStatementMutation((input: StatementInput) =>
-    id
-      ? api.put<StatementList>(`/content/statements/${id}`, input)
-      : api.post<StatementList>("/content/statements", input),
+  useChange(
+    (input: StatementInput) =>
+      id
+        ? api.put<StatementList>(`/content/statements/${id}`, input)
+        : api.post<StatementList>("/content/statements", input),
+    showStatements,
   );
 
 export const useDeleteStatement = (id: string) =>
-  useStatementMutation(() => api.delete<StatementList>(`/content/statements/${id}`));
+  useChange(() => api.delete<StatementList>(`/content/statements/${id}`), showStatements);
 
 /** The statements of one dimension in their order. */
 export const inDimension = ({ statements }: StatementList, dimension: Dimension) =>
@@ -68,19 +66,18 @@ export function useOrderStatements(dimension: Dimension) {
       return { before };
     },
     onError: (_error, _ids, context) => queryClient.setQueryData(key, context?.before),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    onSettled: () => refreshAll(queryClient),
   });
 }
 
-export function useSaveExperiment(id?: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: ExperimentInput) =>
+export const useSaveExperiment = (id?: string) =>
+  useChange(
+    (input: ExperimentInput) =>
       id
         ? api.put<AdminExperiment>(`/content/experiments/${id}`, input)
         : api.post<AdminExperiment>("/content/experiments", input),
-    onSuccess: (experiment) => {
-      queryClient.setQueryData(
+    (client, experiment) =>
+      client.setQueryData(
         experimentsQuery.queryKey,
         (list) =>
           list && {
@@ -88,16 +85,15 @@ export function useSaveExperiment(id?: string) {
               ? list.experiments.map((entry) => (entry.id === experiment.id ? experiment : entry))
               : [...list.experiments, experiment],
           },
-      );
-      void queryClient.invalidateQueries({ queryKey: experimentsQuery.queryKey });
-    },
-  });
-}
+      ),
+  );
 
-export function useDeleteExperiment(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: () => api.delete(`/content/experiments/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: experimentsQuery.queryKey }),
-  });
-}
+export const useDeleteExperiment = (id: string) =>
+  useChange(
+    () => api.delete(`/content/experiments/${id}`),
+    (client) =>
+      client.setQueryData(
+        experimentsQuery.queryKey,
+        (list) => list && { experiments: list.experiments.filter((entry) => entry.id !== id) },
+      ),
+  );

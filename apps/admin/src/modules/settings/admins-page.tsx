@@ -180,7 +180,12 @@ function AdminActions({ admin }: { admin: AdminRow }) {
         description={t("removeText")}
         confirmLabel={t("remove")}
         destructive
-        onConfirm={() => change.mutateAsync({ type: "remove", id: admin.id }, report(t("removed", { name })))}
+        onConfirm={async () => {
+          const { onSuccess, onError } = report(t("removed", { name }));
+          await change.mutateAsync({ type: "remove", id: admin.id }, { onError });
+          // Not as a callback: those end with the row, which may be gone already.
+          onSuccess();
+        }}
       />
     </>
   );

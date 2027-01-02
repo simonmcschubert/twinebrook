@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation } from "@tanstack/react-query";
 import type { z } from "zod";
 import type {
   AdminList,
@@ -9,6 +9,7 @@ import type {
 } from "@membership/shared/api/admin";
 import type { AdminRole } from "@membership/shared/roles";
 import { api } from "@membership/client/api";
+import { useChange } from "@membership/client/query";
 
 export const adminsQuery = queryOptions({
   queryKey: ["admins", "list"],
@@ -25,31 +26,20 @@ export type AdminChange =
   | { type: "role"; id: string; role: AdminRole }
   | { type: "remove"; id: string };
 
-export function useChangeAdmins() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (change: AdminChange) =>
-      change.type === "add"
-        ? api.post<AdminList>("/admins", change.admin)
-        : change.type === "role"
-          ? api.patch<AdminList>(`/admins/${change.id}`, { role: change.role })
-          : api.delete(`/admins/${change.id}`),
-    // Includes the names for assigning items; "me", in case someone changed their own role.
-    onSuccess: () =>
-      Promise.all(["admins", "me", "log"].map((key) => queryClient.invalidateQueries({ queryKey: [key] }))),
-  });
-}
+export const useChangeAdmins = () =>
+  useChange((change: AdminChange): Promise<unknown> =>
+    change.type === "add"
+      ? api.post<AdminList>("/admins", change.admin)
+      : change.type === "role"
+        ? api.patch<AdminList>(`/admins/${change.id}`, { role: change.role })
+        : api.delete(`/admins/${change.id}`),
+  );
 
-export function useSaveSettings() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (settings: Settings) => api.put<Settings>("/settings", settings),
-    onSuccess: (_result, settings) => {
-      queryClient.setQueryData(settingsQuery.queryKey, settings);
-      void queryClient.invalidateQueries({ queryKey: settingsQuery.queryKey });
-    },
-  });
-}
+export const useSaveSettings = () =>
+  useChange(
+    (settings: Settings) => api.put<Settings>("/settings", settings),
+    (client, settings) => client.setQueryData(settingsQuery.queryKey, settings),
+  );
 
 export const emailQuery = queryOptions({
   queryKey: ["integrations", "email"],
@@ -57,19 +47,14 @@ export const emailQuery = queryOptions({
 });
 
 /** Saves the settings; `null` goes back to those of the server. */
-export function useChangeEmail() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (settings: EmailSettings | null) =>
+export const useChangeEmail = () =>
+  useChange(
+    (settings: EmailSettings | null) =>
       settings
         ? api.put<EmailIntegration>("/integrations/email", settings)
         : api.delete<EmailIntegration>("/integrations/email"),
-    onSuccess: (result) => {
-      queryClient.setQueryData(emailQuery.queryKey, result);
-      void queryClient.invalidateQueries({ queryKey: ["log"] });
-    },
-  });
-}
+    (client, email) => client.setQueryData(emailQuery.queryKey, email),
+  );
 
 export function useTestEmail() {
   return useMutation({ mutationFn: () => api.post("/integrations/email/test") });

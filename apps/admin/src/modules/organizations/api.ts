@@ -1,11 +1,4 @@
-import {
-  keepPreviousData,
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery, type QueryClient } from "@tanstack/react-query";
 import type { z } from "zod";
 import type {
   adminInviteSchema,
@@ -16,6 +9,7 @@ import type {
 } from "@membership/shared/api/admin";
 import type { Page } from "@membership/shared/api/common";
 import { api } from "@membership/client/api";
+import { useChange } from "@membership/client/query";
 import { pageRange } from "@/lib/search";
 import type { OrganizationSearch } from "./filters";
 
@@ -45,48 +39,31 @@ export const organizationQuery = (id: string) =>
     queryFn: ({ signal }) => api.get<OrganizationDetail>(`/organizations/${id}`, undefined, { signal }),
   });
 
-/** After a change to an organization or its people, everything that counts them is out of date. */
-export async function refreshOrganizations(queryClient: QueryClient) {
-  await Promise.all(
-    ["organizations", "members", "dashboard", "analytics", "inbox", "log"].map((key) =>
-      queryClient.invalidateQueries({ queryKey: [key] }),
-    ),
-  );
-}
-
-function useOrganizationMutation<T>(send: (input: T) => Promise<OrganizationDetail>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: send,
-    onSuccess: (organization) => {
-      queryClient.setQueryData(organizationQuery(organization.id).queryKey, organization);
-      void refreshOrganizations(queryClient);
-    },
-  });
-}
+const showOrganization = (client: QueryClient, organization: OrganizationDetail) =>
+  void client.setQueryData(organizationQuery(organization.id).queryKey, organization);
 
 export const useCreateOrganization = () =>
-  useOrganizationMutation((input: z.output<typeof newOrganizationSchema>) =>
-    api.post<OrganizationDetail>("/organizations", input),
+  useChange(
+    (input: z.output<typeof newOrganizationSchema>) => api.post<OrganizationDetail>("/organizations", input),
+    showOrganization,
   );
 
 export const useUpdateOrganization = (id: string) =>
-  useOrganizationMutation((input: z.output<typeof updateOrganizationSchema>) =>
-    api.patch<OrganizationDetail>(`/organizations/${id}`, input),
+  useChange(
+    (input: z.output<typeof updateOrganizationSchema>) =>
+      api.patch<OrganizationDetail>(`/organizations/${id}`, input),
+    showOrganization,
   );
 
 export const useInvite = (id: string) =>
-  useOrganizationMutation((input: z.output<typeof adminInviteSchema>) =>
-    api.post<OrganizationDetail>(`/organizations/${id}/members`, input),
+  useChange(
+    (input: z.output<typeof adminInviteSchema>) =>
+      api.post<OrganizationDetail>(`/organizations/${id}/members`, input),
+    showOrganization,
   );
 
-export function useDeleteOrganization(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (confirmName: string) => api.delete(`/organizations/${id}`, { confirmName }),
-    onSuccess: () => {
-      queryClient.removeQueries({ queryKey: organizationQuery(id).queryKey });
-      void refreshOrganizations(queryClient);
-    },
-  });
-}
+export const useDeleteOrganization = (id: string) =>
+  useChange(
+    (confirmName: string) => api.delete(`/organizations/${id}`, { confirmName }),
+    (client) => client.removeQueries({ queryKey: organizationQuery(id).queryKey }),
+  );
