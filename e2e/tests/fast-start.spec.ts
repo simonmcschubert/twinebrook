@@ -199,9 +199,9 @@ test("a sign-out that fails leaves other windows alone", async ({ page, context 
   await other.route("**/api/auth/sign-out", (route) => route.fulfill({ status: 500, json: {} }));
   await other.goto("/");
   await other.getByRole("button", { name: person.name }).click();
-  const left = other.waitForResponse("**/api/auth/sign-out");
+  const loadedAgain = other.waitForEvent("load");
   await other.getByRole("menuitem", { name: "Abmelden" }).click();
-  await left;
+  await loadedAgain;
   // The session goes on, so this window comes back to its start page.
   await expect(other.getByRole("button", { name: person.name })).toBeVisible();
   expect(await page.evaluate(() => "sameDocument" in window)).toBe(true);
