@@ -20,6 +20,10 @@ const router = new Hono<MemberEnv>();
 async function meOf(person: Person): Promise<Me> {
   const db = getDb();
   const { id, name, email, locale, emailReminders, adminRole, organization } = person;
+  const [ownPasskeys, ownBackupCodes] = await Promise.all([
+    db.$count(passkeys, eq(passkeys.userId, id)),
+    db.$count(backupCodes, eq(backupCodes.userId, id)),
+  ]);
   return {
     id,
     name,
@@ -28,8 +32,8 @@ async function meOf(person: Person): Promise<Me> {
     emailReminders,
     adminRole,
     signedInWith: person.session.method,
-    passkeys: await db.$count(passkeys, eq(passkeys.userId, id)),
-    backupCodes: await db.$count(backupCodes, eq(backupCodes.userId, id)),
+    passkeys: ownPasskeys,
+    backupCodes: ownBackupCodes,
     organization,
   };
 }

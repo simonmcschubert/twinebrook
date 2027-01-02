@@ -41,9 +41,11 @@ export function toRun({ run, experiment, owner, last }: Row): Run {
 /** An organization's runs with their experiment, owner and last check-in: running first, then newest. */
 export async function runRows(db: DbOrTx, organizationId: string, runId?: string): Promise<Row[]> {
   const latest = db
-    .selectDistinctOn([checkIns.runId])
+    .select()
     .from(checkIns)
-    .orderBy(checkIns.runId, desc(checkIns.createdAt))
+    .where(eq(checkIns.runId, runs.id))
+    .orderBy(desc(checkIns.createdAt), desc(checkIns.id))
+    .limit(1)
     .as("latest");
   return (await db
     .select({
@@ -62,7 +64,7 @@ export async function runRows(db: DbOrTx, organizationId: string, runId?: string
     .from(runs)
     .innerJoin(experiments, eq(experiments.id, runs.experimentId))
     .leftJoin(users, eq(users.id, runs.ownerId))
-    .leftJoin(latest, eq(latest.runId, runs.id))
+    .leftJoinLateral(latest, sql`true`)
     .where(and(eq(runs.organizationId, organizationId), runId ? eq(runs.id, runId) : undefined))
     .orderBy(sql`(${runs.status} = 'running') desc`, desc(runs.createdAt))) as Row[];
 }

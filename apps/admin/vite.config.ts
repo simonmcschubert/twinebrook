@@ -2,11 +2,37 @@ import path from "node:path";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { fastStart } from "../../packages/client/build/fast-start";
 
 const server = process.env.MEMBERSHIP_SERVER_URL ?? "http://localhost:3040";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    fastStart({
+      always: ["/me"],
+      pages: [
+        { path: "/", module: "src/modules/dashboard/dashboard-page.tsx", requests: ["/dashboard"] },
+        {
+          path: "/inbox",
+          module: "src/modules/inbox/inbox-page.tsx",
+          requests: ["/inbox?status=open&limit=50&offset=0"],
+        },
+        {
+          path: "/organizations",
+          module: "src/modules/organizations/organizations-page.tsx",
+          requests: ["/organizations?limit=50&offset=0"],
+        },
+        {
+          path: "/members",
+          module: "src/modules/members/members-page.tsx",
+          requests: ["/members?limit=50&offset=0"],
+        },
+      ],
+      outside: ["/signed-out", "/sign-in-failed"],
+    }),
+  ],
   // Separate caches let several dev servers of this project run at once.
   cacheDir: process.env.VITE_CACHE_DIR ?? "node_modules/.vite",
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },

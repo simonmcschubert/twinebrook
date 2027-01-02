@@ -20,6 +20,28 @@ type Filter = {
 /** The first moment of a calendar day. */
 const startOf = (day: string) => sql`${day}::date::timestamp at time zone ${config().TIME_ZONE}`;
 
+const newestFirst = [desc(auditLog.at), desc(auditLog.id)];
+
+const toEntry = (row: typeof auditLog.$inferSelect): LogEntry => ({
+  id: String(row.id),
+  at: row.at.toISOString(),
+  category: row.category,
+  action: row.action,
+  actor: row.actorName,
+  organization: row.organizationId ? { id: row.organizationId, name: row.organizationName ?? "" } : null,
+  subject: row.subject,
+});
+
+export async function newestLog(db: DbOrTx, limit: number): Promise<LogEntry[]> {
+  return (
+    await db
+      .select()
+      .from(auditLog)
+      .orderBy(...newestFirst)
+      .limit(limit)
+  ).map(toEntry);
+}
+
 /** Newest first. `from` and `to` are whole days. */
 export async function listLog(db: DbOrTx, filter: Filter): Promise<Page<LogEntry>> {
   const pattern = filter.q && containing(filter.q);
@@ -42,21 +64,10 @@ export async function listLog(db: DbOrTx, filter: Filter): Promise<Page<LogEntry
       .select()
       .from(auditLog)
       .where(where)
-      .orderBy(desc(auditLog.at), desc(auditLog.id))
+      .orderBy(...newestFirst)
       .limit(filter.limit)
       .offset(filter.offset),
     db.$count(auditLog, where),
   ]);
-  return {
-    items: rows.map((row) => ({
-      id: String(row.id),
-      at: row.at.toISOString(),
-      category: row.category,
-      action: row.action,
-      actor: row.actorName,
-      organization: row.organizationId ? { id: row.organizationId, name: row.organizationName ?? "" } : null,
-      subject: row.subject,
-    })),
-    total,
-  };
+  return { items: rows.map(toEntry), total };
 }

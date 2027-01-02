@@ -1,5 +1,6 @@
 import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute } from "@/routes/app";
+import { inboxQuery } from "./api";
 import { inboxSearch } from "./filters";
 
 const InboxPage = lazyRouteComponent(() => import("./inbox-page"), "InboxPage");
@@ -7,6 +8,9 @@ const InboxPage = lazyRouteComponent(() => import("./inbox-page"), "InboxPage");
 const inboxRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/inbox",
+  loader: ({ context, location }) => {
+    if (!location.searchStr) void context.queryClient.prefetchQuery(inboxQuery({}));
+  },
   validateSearch: inboxSearch,
   component: function InboxRoute() {
     const navigate = inboxRoute.useNavigate();

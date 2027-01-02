@@ -51,20 +51,6 @@ export type DimensionScores = Record<Dimension, number | null>;
 export const scoresOf = (results: Pick<RoundResults, "dimensions">): DimensionScores =>
   Object.fromEntries(DIMENSIONS.map((key) => [key, results.dimensions[key].score])) as DimensionScores;
 
-/**
- * The average of other organizations per dimension. Every organization counts
- * once, whatever its size. Null for a dimension fewer than MIN_PEERS
- * organizations have a score for.
- */
-export function peerAverage(organizations: readonly DimensionScores[]): DimensionScores {
-  return Object.fromEntries(
-    DIMENSIONS.map((key) => {
-      const values = organizations.flatMap((scores) => (scores[key] === null ? [] : [scores[key]]));
-      return [key, values.length < MIN_PEERS ? null : average(values)];
-    }),
-  ) as DimensionScores;
-}
-
 export function roundScore(value: number): number {
   return Math.round(value * 10) / 10;
 }

@@ -19,14 +19,16 @@ import { api } from "@membership/client/api";
 import { pageRange } from "@/lib/search";
 import type { OrganizationSearch } from "./filters";
 
-export const useOrganizations = (search: OrganizationSearch) => {
+export const organizationsQuery = (search: OrganizationSearch) => {
   const query = { q: search.q, state: search.state, ...pageRange(search.page) };
-  return useQuery({
+  return queryOptions({
     queryKey: ["organizations", "list", query],
     queryFn: ({ signal }) => api.get<Page<OrganizationRow>>("/organizations", query, { signal }),
-    placeholderData: keepPreviousData,
   });
 };
+
+export const useOrganizations = (search: OrganizationSearch) =>
+  useQuery({ ...organizationsQuery(search), placeholderData: keepPreviousData });
 
 /** Every organization's name, for filters. */
 export const useOrganizationNames = () =>
