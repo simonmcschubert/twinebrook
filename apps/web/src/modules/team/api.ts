@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import type { Team } from "@membership/shared/api/member";
 import type { MemberRole } from "@membership/shared/roles";
 import { api } from "@membership/client/api";
-import { useChange } from "@/lib/query";
+import { useChange } from "@membership/client/query";
 
 export const teamQuery = queryOptions({ queryKey: ["team"], queryFn: () => api.get<Team>("/team") });
 

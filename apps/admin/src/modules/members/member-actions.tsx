@@ -46,9 +46,11 @@ export function MemberActions({ member }: { member: MemberRow }) {
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuItem
-            onSelect={() =>
-              setRole.mutate(lead ? "member" : "lead", report(t(lead ? "nowMember" : "nowLead", { name })))
-            }
+            onSelect={() => {
+              const { onSuccess, onError } = report(t(lead ? "nowMember" : "nowLead", { name }));
+              // Not as callbacks: those end with the row, which a filter may take away.
+              void setRole.mutateAsync(lead ? "member" : "lead").then(onSuccess, onError);
+            }}
           >
             {t(lead ? "makeMember" : "makeLead")}
           </DropdownMenuItem>
@@ -65,7 +67,12 @@ export function MemberActions({ member }: { member: MemberRow }) {
         description={t(member.status === "invited" ? "removeInvited" : "removeText", { organization })}
         confirmLabel={t("removeSubmit")}
         destructive
-        onConfirm={() => remove.mutateAsync(undefined, report(t("removed", { name })))}
+        onConfirm={async () => {
+          const { onSuccess, onError } = report(t("removed", { name }));
+          await remove.mutateAsync(undefined, { onError });
+          // Not as a callback: those end with the row, which may be gone already.
+          onSuccess();
+        }}
       />
     </>
   );

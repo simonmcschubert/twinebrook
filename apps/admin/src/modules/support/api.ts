@@ -1,6 +1,7 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import type { AdminThread } from "@membership/shared/api/admin";
 import { api } from "@membership/client/api";
+import { useChange } from "@membership/client/query";
 
 export const threadQuery = (id: string) =>
   queryOptions({
@@ -9,22 +10,14 @@ export const threadQuery = (id: string) =>
     refetchInterval: 60_000,
   });
 
-function useThreadMutation<T>(id: string, send: (input: T) => Promise<AdminThread>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: send,
-    onSuccess: (thread) => {
-      queryClient.setQueryData(threadQuery(id).queryKey, thread);
-      for (const key of ["inbox", "dashboard", "organizations"])
-        void queryClient.invalidateQueries({ queryKey: [key] });
-    },
-  });
-}
+const showThread = (client: QueryClient, thread: AdminThread) =>
+  void client.setQueryData(threadQuery(thread.id).queryKey, thread);
 
 export const useReply = (id: string) =>
-  useThreadMutation(id, (body: string) => api.post<AdminThread>(`/support/${id}/messages`, { body }));
+  useChange((body: string) => api.post<AdminThread>(`/support/${id}/messages`, { body }), showThread);
 
 export const useSetThreadStatus = (id: string) =>
-  useThreadMutation(id, (status: AdminThread["status"]) =>
-    api.patch<AdminThread>(`/support/${id}`, { status }),
+  useChange(
+    (status: AdminThread["status"]) => api.patch<AdminThread>(`/support/${id}`, { status }),
+    showThread,
   );

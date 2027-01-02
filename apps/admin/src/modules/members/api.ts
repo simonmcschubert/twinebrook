@@ -1,10 +1,10 @@
-import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import type { MemberRow } from "@membership/shared/api/admin";
 import type { Page } from "@membership/shared/api/common";
 import type { MemberRole } from "@membership/shared/roles";
 import { api } from "@membership/client/api";
+import { useChange } from "@membership/client/query";
 import { pageRange } from "@/lib/search";
-import { refreshOrganizations } from "@/modules/organizations/api";
 import type { MemberSearch } from "./filters";
 
 export const membersQuery = ({ page, ...filters }: MemberSearch) => {
@@ -18,15 +18,8 @@ export const membersQuery = ({ page, ...filters }: MemberSearch) => {
 export const useMembers = (search: MemberSearch) =>
   useQuery({ ...membersQuery(search), placeholderData: keepPreviousData });
 
-export function useMemberActions(id: string) {
-  const queryClient = useQueryClient();
-  const onSuccess = () => refreshOrganizations(queryClient);
-  return {
-    setRole: useMutation({
-      mutationFn: (role: MemberRole) => api.patch<MemberRow>(`/members/${id}`, { role }),
-      onSuccess,
-    }),
-    resend: useMutation({ mutationFn: () => api.post(`/members/${id}/resend`), onSuccess }),
-    remove: useMutation({ mutationFn: () => api.delete(`/members/${id}`), onSuccess }),
-  };
-}
+export const useMemberActions = (id: string) => ({
+  setRole: useChange((role: MemberRole) => api.patch<MemberRow>(`/members/${id}`, { role })),
+  resend: useChange(() => api.post(`/members/${id}/resend`)),
+  remove: useChange(() => api.delete(`/members/${id}`)),
+});

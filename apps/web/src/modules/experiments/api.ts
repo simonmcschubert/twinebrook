@@ -12,7 +12,7 @@ import type {
   updateRunSchema,
 } from "@membership/shared/api/member";
 import { api } from "@membership/client/api";
-import { useChange } from "@/lib/query";
+import { useChange } from "@membership/client/query";
 
 export const experimentsQuery = queryOptions({
   queryKey: ["experiments"],
